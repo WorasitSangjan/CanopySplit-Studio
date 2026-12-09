@@ -16,7 +16,7 @@ The detector and segmentation settings were developed on maize seedlings in
 chilling and light-stress experiments. Check a small set of images when trying
 another plant type or camera setup.
 
-[Install](#install-and-open) · [Prepare photos](#prepare-your-photos) · [Measure](#measure-a-dataset) · [Results](#results)
+[Install](#install-and-open) · [Prepare photos](#prepare-your-photos) · [Measure](#measure-a-dataset) · [Results](#results) · **[User manual](docs/USER_MANUAL.md)**
 
 ## Video walkthrough
 
@@ -114,6 +114,9 @@ between 0 and 100 if needed. Use **Use defaults** to remove a custom selection.
 To reopen a run, choose **Measure → Open saved results → Browse…**. CanopySplit
 opens it in **Check**. Keep the original photos accessible for corrections and
 recalculation. If you measure replacement photos, choose a new output folder.
+
+For step-by-step instructions, correction tools, keyboard shortcuts, and
+troubleshooting, see the [user manual](docs/USER_MANUAL.md).
 
 ## CanopySplit in action
 
