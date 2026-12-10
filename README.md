@@ -16,7 +16,7 @@ The detector and segmentation settings were developed on maize seedlings in
 chilling and light-stress experiments. Check a small set of images when trying
 another plant type or camera setup.
 
-[Install](#install-and-open) · [Prepare photos](#prepare-your-photos) · [Measure](#measure-a-dataset) · [Results](#results) · **[User manual](docs/USER_MANUAL.md)**
+[Install](#install-and-open) · [Prepare photos](#prepare-your-photos) · [Measure](#measure-a-dataset) · [Results](#results) · **[User manual](manual/README.md)**
 
 ## Video walkthrough
 

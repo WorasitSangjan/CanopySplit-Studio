@@ -10,18 +10,38 @@ For formulas and every CSV column, see the
 
 ## Contents
 
-1. [How CanopySplit works](#1-how-canopysplit-works)
-2. [Install and start](#2-install-and-start)
-3. [Prepare your photos](#3-prepare-your-photos)
-4. [Step 1 · Measure](#4-step-1--measure)
-5. [Step 2 · Check](#5-step-2--check)
-6. [Step 3 · Correct](#6-step-3--correct)
-7. [Step 4 · Results](#7-step-4--results)
-8. [Reopen a saved run](#8-reopen-a-saved-run)
-9. [Output files](#9-output-files)
-10. [Troubleshooting](#10-troubleshooting)
-11. [Keyboard and mouse reference](#11-keyboard-and-mouse-reference)
-12. [Quick checklist](#12-quick-checklist)
+- [CanopySplit Studio user manual](#canopysplit-studio-user-manual)
+  - [Contents](#contents)
+  - [1. How CanopySplit works](#1-how-canopysplit-works)
+  - [2. Install and start](#2-install-and-start)
+    - [What you need](#what-you-need)
+    - [First-time setup](#first-time-setup)
+    - [Everyday use](#everyday-use)
+    - [Uninstall](#uninstall)
+  - [3. Prepare your photos](#3-prepare-your-photos)
+    - [Folder layout](#folder-layout)
+    - [Filename pattern](#filename-pattern)
+    - [Photography tips](#photography-tips)
+  - [4. Step 1 · Measure](#4-step-1--measure)
+    - [1. Select a dataset](#1-select-a-dataset)
+    - [2. Run measurement](#2-run-measurement)
+    - [Run](#run)
+  - [5. Step 2 · Check](#5-step-2--check)
+  - [6. Step 3 · Correct](#6-step-3--correct)
+    - [Layout](#layout)
+    - [Basic workflow](#basic-workflow)
+    - [Viewing](#viewing)
+    - [Unsaved changes](#unsaved-changes)
+  - [7. Step 4 · Results](#7-step-4--results)
+    - [Overview](#overview)
+    - [Group statistics](#group-statistics)
+    - [Chart](#chart)
+    - [Interpreting measurements](#interpreting-measurements)
+  - [8. Reopen a saved run](#8-reopen-a-saved-run)
+  - [9. Output files](#9-output-files)
+  - [10. Troubleshooting](#10-troubleshooting)
+  - [11. Keyboard and mouse reference](#11-keyboard-and-mouse-reference)
+  - [12. Quick checklist](#12-quick-checklist)
 
 ## 1. How CanopySplit works
 
@@ -66,7 +86,7 @@ available after a run finishes or a saved run is opened.
    Choose **Cancel** to stop without installing anything.
 5. Wait for CanopySplit Studio to open in your default browser.
 
-![macOS setup prompt](macos-setup-permission.png)
+![macOS setup prompt](screenshots/macos-setup-permission.png)
 
 If macOS blocks the launcher because it was downloaded from the internet,
 follow [Apple's instructions for opening downloaded software](https://support.apple.com/en-us/102445).
