@@ -16,7 +16,7 @@ The detector and segmentation settings were developed on maize seedlings in
 chilling and light-stress experiments. Check a small set of images when trying
 another plant type or camera setup.
 
-[Install](#install-and-open) · [Prepare photos](#prepare-your-photos) · [Measure](#measure-a-dataset) · [Results](#results) · **[User manual](manual/README.md)**
+[Install](#install-and-open) · [Prepare photos](#prepare-your-photos) · [Measure](#measure-a-dataset) · [Results](#results) · **[User manual](user_manual/README.md)**
 
 ## Video walkthrough
 
@@ -42,7 +42,7 @@ https://github.com/user-attachments/assets/8b413d63-f950-4b0c-96f2-6f2ade124285
 
 On Mac, the setup prompt looks like this.
 
-<img src="docs/macos-setup-permission.png" alt="CanopySplit Studio macOS setup prompt with Cancel and Install buttons" width="440">
+<img src="user_manual/screenshot/macos-setup-permission.png" alt="CanopySplit Studio macOS setup prompt with Cancel and Install buttons" width="440">
 
 If macOS asks you to approve the downloaded launcher, follow
 [Apple’s instructions for opening downloaded software](https://support.apple.com/en-us/102445).
@@ -116,7 +116,7 @@ opens it in **Check**. Keep the original photos accessible for corrections and
 recalculation. If you measure replacement photos, choose a new output folder.
 
 For step-by-step instructions, correction tools, keyboard shortcuts, and
-troubleshooting, see the [user manual](docs/USER_MANUAL.md).
+troubleshooting, see the [user manual](user_manual/README.md).
 
 ## CanopySplit in action
 
@@ -125,19 +125,19 @@ and Results show a synthetic example.
 
 **1. Measure** shows the dataset folder, pot diameter, and statistics options.
 
-![Measure tab with an example dataset, pot diameter, and summary statistics options](docs/screenshots/measure.png)
+![Measure tab with an example dataset, pot diameter, and summary statistics options](user_manual/screenshot/measure.png)
 
 **2. Check** shows numbered pots and colour-coded leaf assignments in the RGB overlay. Red labels mark plants flagged for review.
 
-![Check tab showing numbered pots, colour-coded maize leaves, and two red labels marking plants flagged for review](docs/screenshots/check.png)
+![Check tab showing numbered pots, colour-coded maize leaves, and two red labels marking plants flagged for review](user_manual/screenshot/check.png)
 
 **3. Correct** shows a close-up of two crossing leaves after the Brush tool reassigns part of a leaf to pot R3C4.
 
-![Correct tab zoomed in on crossing maize leaves, with Brush active and pot R3C4 selected](docs/screenshots/correct.png)
+![Correct tab zoomed in on crossing maize leaves, with Brush active and pot R3C4 selected](user_manual/screenshot/correct.png)
 
 **4. Results** shows a color index across experiment days and links to download the per-plant and summary CSVs.
 
-![Results tab showing CSV download links, group statistics, and a VARI chart over time](docs/screenshots/results.png)
+![Results tab showing CSV download links, group statistics, and a VARI chart over time](user_manual/screenshot/results.png)
 
 ## Results
 

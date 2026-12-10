@@ -8,8 +8,7 @@ results/
 *.csv
 
 # Screenshots used in the README
-!/docs/macos-setup-permission.png
-!/docs/screenshots/*.png
+!/user_manual/screenshot/*.png
 
 # large model checkpoints (the pot detector in models/ is kept)
 *.pth

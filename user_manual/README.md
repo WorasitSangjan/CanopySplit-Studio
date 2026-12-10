@@ -86,7 +86,7 @@ available after a run finishes or a saved run is opened.
    Choose **Cancel** to stop without installing anything.
 5. Wait for CanopySplit Studio to open in your default browser.
 
-![macOS setup prompt](screenshots/macos-setup-permission.png)
+![macOS setup prompt](screenshot/macos-setup-permission.png)
 
 If macOS blocks the launcher because it was downloaded from the internet,
 follow [Apple's instructions for opening downloaded software](https://support.apple.com/en-us/102445).
@@ -151,7 +151,7 @@ Rules:
 
 ## 4. Step 1 · Measure
 
-![Measure tab](screenshots/measure.png)
+![Measure tab](screenshot/measure.png)
 
 ### 1. Select a dataset
 
@@ -211,7 +211,7 @@ box appears, see [Troubleshooting](#10-troubleshooting).
 
 ## 5. Step 2 · Check
 
-![Check tab](screenshots/check.png)
+![Check tab](screenshot/check.png)
 
 Use Check to look at every photo and confirm that pots are named correctly and
 leaves are assigned to the right plants.
@@ -250,7 +250,7 @@ If a photo needs fixing, click **Correct this photo**.
 
 ## 6. Step 3 · Correct
 
-![Correct tab](screenshots/correct.png)
+![Correct tab](screenshot/correct.png)
 
 Correct lets you reassign leaves between plants by hand. Corrections change
 which pixels belong to which plant. They do not add leaf that was never
@@ -304,7 +304,7 @@ folder only after you click **Save photo**.
 
 ## 7. Step 4 · Results
 
-![Results tab](screenshots/results.png)
+![Results tab](screenshot/results.png)
 
 ### Overview
 
