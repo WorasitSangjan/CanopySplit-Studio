@@ -150,11 +150,21 @@ def main():
         pots = [r for r in rows if r["class"] == "pot"]
         wh = lambda r: (float(r["x2"]) - float(r["x1"]), float(r["y2"]) - float(r["y1"]))
         typical = np.median([min(wh(r)) for r in pots]) if pots else 0
+        edge_margin = 5.0
         for r in rows:
             r["status"] = "ok" if r["class"] == "pot" else "card"
-            if r["class"] == "pot" and min(wh(r)) < args.partial_ratio * typical:
-                w, h = wh(r)
-                r["status"] = "edge" if w * h / typical ** 2 >= args.edge_min_visible else "partial"
+            if r["class"] == "pot" and typical > 0 and min(wh(r)) < args.partial_ratio * typical:
+                x1, y1, x2, y2 = (float(r[k]) for k in ("x1", "y1", "x2", "y2"))
+                w, h = x2 - x1, y2 - y1
+                has_dims = bool(r.get("img_w")) and bool(r.get("img_h"))
+                if has_dims:
+                    img_w, img_h = float(r["img_w"]), float(r["img_h"])
+                    touches_border = (x1 < edge_margin or y1 < edge_margin
+                                      or x2 > img_w - edge_margin or y2 > img_h - edge_margin)
+                else:
+                    touches_border = True
+                if touches_border:
+                    r["status"] = "edge" if w * h / typical ** 2 >= args.edge_min_visible else "partial"
         good = [r for r in rows if r["status"] == "ok"]
         edge = [r for r in rows if r["status"] == "edge"]
         if good:
@@ -163,8 +173,17 @@ def main():
             epts = []
             for r in edge:
                 (x1, y1, x2, y2), (w, h) = (float(r[k]) for k in ("x1", "y1", "x2", "y2")), wh(r)
-                cx = (x2 - typical / 2 if x1 < 5 else x1 + typical / 2) if w < args.partial_ratio * typical else (x1 + x2) / 2
-                cy = (y2 - typical / 2 if y1 < 5 else y1 + typical / 2) if h < args.partial_ratio * typical else (y1 + y2) / 2
+                has_dims = bool(r.get("img_w")) and bool(r.get("img_h"))
+                img_w = float(r["img_w"]) if has_dims else None
+                img_h = float(r["img_h"]) if has_dims else None
+                if w < args.partial_ratio * typical and (x1 < edge_margin or not has_dims or x2 > img_w - edge_margin):
+                    cx = x2 - typical / 2 if x1 < edge_margin else x1 + typical / 2
+                else:
+                    cx = (x1 + x2) / 2
+                if h < args.partial_ratio * typical and (y1 < edge_margin or not has_dims or y2 > img_h - edge_margin):
+                    cy = y2 - typical / 2 if y1 < edge_margin else y1 + typical / 2
+                else:
+                    cy = (y1 + y2) / 2
                 epts.append([cx, cy])
             rr, cc, err, ecc = assign(pts, args.max_rows, np.array(epts) if epts else None)
             taken = {}
@@ -174,7 +193,12 @@ def main():
                 if lab in taken:
                     r["status"] = "duplicate"
                     n_dup += 1
-                    lab = f"{lab}_dup"
+                    suffix = f"{lab}_dup"
+                    dup_idx = 2
+                    while suffix in taken:
+                        suffix = f"{lab}_dup{dup_idx}"
+                        dup_idx += 1
+                    lab = suffix
                 elif r["status"] == "edge":
                     n_edge += 1
                 taken[lab] = r

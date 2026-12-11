@@ -170,6 +170,7 @@ class Store:
                 rows.append({"name": name, "image": image, "label": f"day{day} · {tray}",
                              "nir_name": nir_name if (directory / nir_name).is_file() else None,
                              "nir_alignment": status, "nir_filtered": filtered,
+                             "plants": len(self.pots[image]),
                              "flagged": len(self.flag[image]), "done": self.is_done(image)})
         return rows
 
@@ -249,7 +250,8 @@ class Store:
         label[leaf & (label == 0)] = UNASSIGNED
         small = cv2.resize(bgr, (int(w * DISPLAY), int(h * DISPLAY)), interpolation=cv2.INTER_AREA)
         jpg = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 88])[1].tobytes()
-        st = {"label": label, "leaf": leaf, "pots": pots, "jpg": jpg, "undo": [], "dirty": False, "w": w, "h": h}
+        st = {"label": label, "leaf": leaf, "pots": pots, "jpg": jpg, "undo": [],
+              "rev": 0, "saved_rev": 0, "dirty": False, "w": w, "h": h}
         self.cache[image] = st
         while len(self.cache) > 3:
             self.cache.popitem(last=False)
@@ -320,18 +322,20 @@ class Store:
         if not changed.size:
             return {"changed": 0}
         flat = lab.ravel()
-        st["undo"].append((changed, flat[changed]))
+        st["undo"].append((changed, flat[changed], st["rev"]))
         del st["undo"][:-15]
         flat[changed] = target
-        st["dirty"] = True
+        st["rev"] += 1
+        st["dirty"] = st["rev"] != st["saved_rev"]
         return {"changed": 1}
 
     def undo(self, image):
         st = self.state(image)
         if st["undo"]:
-            changed, previous = st["undo"].pop()
+            changed, previous, prev_rev = st["undo"].pop()
             st["label"].ravel()[changed] = previous
-            st["dirty"] = True
+            st["rev"] = prev_rev
+            st["dirty"] = st["rev"] != st["saved_rev"]
 
     def save(self, image, user):
         st = self.state(image)
@@ -361,6 +365,7 @@ class Store:
                         writer.writerow(["time", "photo", "by"])
                     writer.writerow([stamp, image, user])
                 publish_outputs(staged, self.corr, (name, log.name))
+            st["saved_rev"] = st["rev"]
             st["dirty"] = False
 
     def discard(self, image):
@@ -668,6 +673,8 @@ def make_handler(app):
                     im = body.get("image")
                     if u.path == "/api/edit":
                         res = s.edit(im, body["op"], body.get("idx", 0), body["points"], body.get("radius", 10))
+                        if body["op"] == "pick":
+                            return self.send(res)
                         return self.send({**res, **s.describe(im)})
                     if u.path == "/api/undo":
                         s.undo(im)

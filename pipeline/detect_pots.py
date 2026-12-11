@@ -60,6 +60,7 @@ def main():
         image = read_image(str(path))
         if image is None:
             raise SystemExit(f"Cannot read RGB photo: {path}")
+        img_h, img_w = image.shape[:2]
         r = model.predict(source=image, conf=args.conf, imgsz=args.imgsz, verbose=False)[0]
         boxes, confs, cls = r.boxes.xyxy.cpu(), r.boxes.conf.cpu(), r.boxes.cls.cpu().long()
         keep = batched_nms(boxes, confs, cls, args.nms_iou)
@@ -70,11 +71,12 @@ def main():
                 "x1": round(x1, 2), "y1": round(y1, 2), "x2": round(x2, 2), "y2": round(y2, 2),
                 "cx": round((x1 + x2) / 2, 2), "cy": round((y1 + y2) / 2, 2),
                 "confidence": round(float(confs[k]), 4),
+                "img_w": img_w, "img_h": img_h,
             })
         print(f"{path.name}: {len(keep)} detections ({len(boxes) - len(keep)} duplicates removed)")
 
     with open(args.out, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=["image", "pot_id", "class", "x1", "y1", "x2", "y2", "cx", "cy", "confidence"])
+        w = csv.DictWriter(f, fieldnames=["image", "pot_id", "class", "x1", "y1", "x2", "y2", "cx", "cy", "confidence", "img_w", "img_h"])
         w.writeheader()
         w.writerows(rows)
     print(f"\n{len(rows)} detections from {len(paths)} photos -> {args.out}")

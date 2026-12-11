@@ -166,7 +166,7 @@ Rename the files and choose the folder again.
 
 ### 2. Run measurement
 
-**Pot top diameter.** Enter the inside diameter across the top rim of your pots,
+**Pot top diameter.** Enter the outer diameter across the top rim of your pots,
 then choose **cm (Metric)** or **in (US)**. CanopySplit uses this to convert
 pixels to physical area. Area is reported in the square of the unit you choose
 (cm² or in²). Use the same diameter for every pot in the dataset.

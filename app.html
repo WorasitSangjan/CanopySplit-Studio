@@ -833,7 +833,9 @@ async function checkSetup(refresh = false) {
     if (failed.some(check => check.name === "Required libraries")) {
       help.textContent = result.platform === "darwin"
         ? "Close the app and reopen start_mac.command to install the required versions."
-        : "Install the required versions from requirements.txt, then reopen CanopySplit Studio.";
+        : result.platform === "win32"
+          ? "Close the app and reopen start_windows.bat to install the required versions."
+          : "Install the required versions from requirements.txt, then reopen CanopySplit Studio.";
       help.hidden = false;
     }
   } catch {
@@ -1053,7 +1055,7 @@ function showQC(i) {
   $("qcimage").replaceChildren(image);
   $("qcimage").hidden = false;
   $("qcname").textContent = `${q.label}  (${i + 1} of ${qc.length})`;
-  $("qccorrect").hidden = !state.open?.photos_available || !(q.flagged || q.done);
+  $("qccorrect").hidden = !state.open?.photos_available || !q.plants;
   [...$("qclist").children].forEach((c, k) => {
     c.classList.toggle("cur", k === i);
     c.setAttribute("aria-current", String(k === i));
@@ -1237,11 +1239,12 @@ function renderPhotos() {
   const focused = box.contains(document.activeElement) ? document.activeElement.dataset.image : null;
   box.replaceChildren();
   for (const p of photos) {
-    if (!p.flagged && !p.done) continue;
+    if (!p.flagged && !p.done && p.image !== cur) continue;
     const d = document.createElement("button"); d.type = "button"; d.className = "it" + (p.image === cur ? " cur" : "");
     d.dataset.image = p.image;
     d.setAttribute("aria-current", String(p.image === cur));
-    const chip = p.done ? `<span class="chip done">corrected</span>` : `<span class="chip todo">${p.flagged} ${p.flagged === 1 ? "plant" : "plants"}</span>`;
+    const chip = p.done ? `<span class="chip done">corrected</span>`
+      : p.flagged ? `<span class="chip todo">${p.flagged} ${p.flagged === 1 ? "plant" : "plants"}</span>` : "";
     d.innerHTML = `<span>${escapeHtml(p.tray)} · day ${p.day}</span>${chip}`;
     d.onclick = () => openPhoto(p.image); box.appendChild(d);
     if (p.image === focused) d.focus({ preventScroll: true });
@@ -1349,8 +1352,10 @@ $("stage").addEventListener("mousedown", async e => {
   if (e.button !== 0) return;
   const p = toFull(e);
   if (e.altKey) {
-    const r = await updateCorrection("/api/edit", { op: "pick", points: [p] });
-    if (r?.picked != null) { sel = r.picked; renderPlants(); renderMarks(); renderStatus(); }
+    try {
+      const r = await api("/api/edit", { image: cur, op: "pick", points: [p] });
+      if (r?.picked != null) { sel = r.picked; renderPlants(); renderMarks(); renderStatus(); }
+    } catch {}
     return;
   }
   if (tool === "piece") { await send("piece", [p]); return; }
@@ -1431,8 +1436,8 @@ window.addEventListener("keydown", e => {
   if (k === "b") setTool("brush"); if (k === "p") setTool("piece"); if (k === "r") setTool("remove");
   if (k === "f") fit();
   if (k === "h") $("overlay").style.visibility = $("overlay").style.visibility === "hidden" ? "visible" : "hidden";
-  if (k === "[") $("radius").value = +$("radius").value - 2;
-  if (k === "]") $("radius").value = +$("radius").value + 2;
+  if (k === "[") { $("radius").value = +$("radius").value - 2; $("cursor")?.setAttribute("r", radius()); }
+  if (k === "]") { $("radius").value = +$("radius").value + 2; $("cursor")?.setAttribute("r", radius()); }
 });
 window.addEventListener("keyup", e => { if (e.code === "Space") spaceDown = false; });
 window.addEventListener("resize", () => { if (curTab === "correct") fit(); });

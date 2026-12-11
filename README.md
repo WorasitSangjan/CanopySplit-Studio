@@ -159,7 +159,7 @@ Click **?** beside a measurement selector for its definition.
 
 | Measurement | What it describes |
 | --- | --- |
-| **Leaf area** | The area of visible leaves in the overhead image. The pot diameter provides the scale for cm²customize|
+| **Leaf area** | The area of visible leaves in the overhead image. The pot diameter provides the scale for cm² or in². |
 | **Color and greenness** | Relative RGB signals and indices such as VARI, GLI, NGRDI, and ExG. |
 | **Visible damage** | The area or share of visible leaves classified by an RGB colour rule. Lighting and natural pigmentation can affect it. |
 | **Relative NIR and NDVI** | Estimates from usable pixels in an aligned RGB and NoIR pair. Green-tissue and damaged-tissue NDVI use the same index on different sets of pixels classified by the RGB photo. |
@@ -302,7 +302,7 @@ python run_pipeline.py --out-dir ../results/my_dataset --recalculate
 ```text
 app.py, app.html   local browser app
 assets/            interface font and its license
-docs/              setup screenshot
+user_manual/       user manual and screenshots
 pipeline/          measurement and review steps
 models/            trained pot detector
 analysis/          optional checks for the original study

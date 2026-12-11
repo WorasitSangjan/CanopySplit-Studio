@@ -80,9 +80,11 @@ def parse_args():
     return p.parse_args()
 
 
-def white_mask(rgb, nir, leaf_any):
-    hsv = cv2.cvtColor(rgb, cv2.COLOR_BGR2HSV)
-    away = ~cv2.dilate(leaf_any.astype(np.uint8), np.ones((41, 41), np.uint8)).astype(bool)
+def white_mask(rgb, nir, leaf_any, hsv=None, away=None):
+    if hsv is None:
+        hsv = cv2.cvtColor(rgb, cv2.COLOR_BGR2HSV)
+    if away is None:
+        away = ~cv2.dilate(leaf_any.astype(np.uint8), np.ones((41, 41), np.uint8)).astype(bool)
     m = (hsv[:, :, 1] < 30) & (hsv[:, :, 2] > 170) & (rgb.max(axis=2) < 250) & away
     if nir is not None:
         m &= (nir.max(axis=2) < 250) & (nir.mean(axis=2) > 150) & (nir.sum(axis=2) > 0)
@@ -167,7 +169,7 @@ def exif_exposure(path):
 
 class Frame:
     """One image with its aligned NIR and union leaf mask (full resolution)."""
-    def __init__(self, name, centers, image_dir, nir_paths, masks_root):
+    def __init__(self, name, centers, image_dir, nir_paths, masks_root, nir_cache=None):
         self.name = name
         self.rgb = read_image(str(image_dir / name))
         if self.rgb is None:
@@ -184,7 +186,12 @@ class Frame:
         if p is not None:
             raw = read_image(str(p))
             if raw is not None:
-                H, self.nir_matches = homography(raw, self.rgb)
+                if nir_cache is not None and name in nir_cache:
+                    H, self.nir_matches = nir_cache[name]
+                else:
+                    H, self.nir_matches = homography(raw, self.rgb)
+                    if nir_cache is not None:
+                        nir_cache[name] = (H, self.nir_matches)
                 if H is not None:
                     self.nir, self.nir_footprint = warp_image_and_coverage(raw, H, (w, h))
                     self.nir_status = "aligned"
@@ -244,13 +251,13 @@ def main():
             print("  No usable white reference; calibrated colour indices are unavailable.")
         return R
 
-    std, fits, qc_extra = {}, {}, {}
+    std, fits, qc_extra, nir_cache = {}, {}, {}, {}
     for tag, names in series.items():
         # Prefer the earliest aligned NIR pair without retaining all earlier frames in memory.
         reference = None
         for name in names:
             if photo_key(PHOTO_NAME.fullmatch(name)) in nir_paths:
-                candidate = Frame(name, per_image[name], image_dir, nir_paths, masks_root)
+                candidate = Frame(name, per_image[name], image_dir, nir_paths, masks_root, nir_cache=nir_cache)
                 if candidate.nir is not None:
                     reference = candidate
                     break
@@ -264,7 +271,7 @@ def main():
         segment = 1
         # Process the reference first, then the others in day order.
         for nm in [start] + [n for n in names if n != start]:
-            fr = reference if nm == start else Frame(nm, per_image[nm], image_dir, nir_paths, masks_root)
+            fr = reference if nm == start else Frame(nm, per_image[nm], image_dir, nir_paths, masks_root, nir_cache=nir_cache)
             ref = R["fr"]
             h, w = ref.rgb.shape[:2]
             W_rgb, W_nir = R["W_rgb"], R["W_nir"]
@@ -329,7 +336,7 @@ def main():
     for name, centers in per_image.items():
         if name not in std:
             continue
-        fr = Frame(name, centers, image_dir, nir_paths, masks_root)
+        fr = Frame(name, centers, image_dir, nir_paths, masks_root, nir_cache=nir_cache)
         s = std[name]
         match = PHOTO_NAME.fullmatch(name)
         day, treatment = int(match["day"]), labels[match["tray"].casefold()]
@@ -366,11 +373,12 @@ def main():
             rejected_nir = np.zeros(fr.leaf.shape, dtype=bool)
             used_nir = np.zeros(fr.leaf.shape, dtype=bool)
 
-        # Physical area per pixel from the known pot diameter and the median pot size in this photo.
+        # Physical area per pixel from the known pot diameter and the median full-pot size in this photo.
         area_per_px = None
         if args.pot_diameter_cm:
+            full_pots = [c for c in centers if c.get("status") != "edge"] or centers
             pot_px = np.median([((float(c["x2"]) - float(c["x1"])) + (float(c["y2"]) - float(c["y1"]))) / 2
-                                for c in centers])
+                                for c in full_pots])
             area_per_px = (diameter / pot_px) ** 2
         for c in centers:
             pot = c["pot_id"]
@@ -388,12 +396,23 @@ def main():
                 row[k] = ""
             if npx > 0:
                 if V is not None:
-                    b, g, r = V[sel, 0], V[sel, 1], V[sel, 2]
+                    b = np.maximum(V[sel, 0], 0.0)
+                    g = np.maximum(V[sel, 1], 0.0)
+                    r = np.maximum(V[sel, 2], 0.0)
                     row["R_rel"], row["G_rel"], row["B_rel"] = round(float(r.mean()), 4), round(float(g.mean()), 4), round(float(b.mean()), 4)
                     row["ExG"] = round(float((2 * g - r - b).mean()), 4)
-                    row["VARI"] = round(float(((g - r) / (g + r - b + 1e-6)).mean()), 4)
-                    row["GLI"] = round(float(((2 * g - r - b) / (2 * g + r + b + 1e-6)).mean()), 4)
-                    row["NGRDI"] = round(float(((g - r) / (g + r + 1e-6)).mean()), 4)
+                    vari_denom = g + r - b
+                    vari_ok = np.abs(vari_denom) > 0.05
+                    if vari_ok.any():
+                        row["VARI"] = round(float(((g[vari_ok] - r[vari_ok]) / vari_denom[vari_ok]).mean()), 4)
+                    gli_denom = 2 * g + r + b
+                    gli_ok = gli_denom > 1e-6
+                    if gli_ok.any():
+                        row["GLI"] = round(float(((2 * g[gli_ok] - r[gli_ok] - b[gli_ok]) / gli_denom[gli_ok]).mean()), 4)
+                    ngrdi_denom = g + r
+                    ngrdi_ok = ngrdi_denom > 1e-6
+                    if ngrdi_ok.any():
+                        row["NGRDI"] = round(float(((g[ngrdi_ok] - r[ngrdi_ok]) / ngrdi_denom[ngrdi_ok]).mean()), 4)
                 green_t = sel & (exg255 > args.exg_split)
                 row["damaged_frac"] = round(1 - green_t.sum() / npx, 4)
                 if area_per_px is not None:
@@ -426,10 +445,9 @@ def main():
         filtered = rejected_nir & ~used_nir if nd is not None else None
         if args.nir_check_dir and fr.nir is not None:
             write_nir_check(args.nir_check_dir / f"{Path(name).stem}_check_noir.jpg", fr.nir, centers, fr.masks, filtered)
-        hsv = cv2.cvtColor(fr.rgb, cv2.COLOR_BGR2HSV)
         away = ~cv2.dilate(fr.leaf.astype(np.uint8), np.ones((41, 41), np.uint8)).astype(bool)
-        soil = (hsv[:, :, 2] < 60) & away
-        wm = white_mask(fr.rgb, fr.nir, fr.leaf)
+        soil = (hsv8[:, :, 2] < 60) & away
+        wm = white_mask(fr.rgb, fr.nir, fr.leaf, hsv=hsv8, away=away)
         et, iso = exif_exposure(image_dir / name)
         q = {"image": name, "day": day, "treatment": treatment, **qc_extra[name],
              "nir_alignment": fr.nir_status if args.nir_dir else "disabled",
