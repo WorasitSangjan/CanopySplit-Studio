@@ -220,7 +220,8 @@ NDVI compares estimated near-infrared and red signals using
 | `day`, `treatment`, `pot_id` | Experiment day, group ID, and plant position. |
 | `nir_valid_frac` | Share of the RGB leaf mask with usable pixels after NoIR filtering. |
 | `edge_cut` | `yes` for a pot partly outside the photo. Area summaries skip these pots. |
-| `reliable` | `no` for an unreviewed plant flagged for leaf overlap. |
+| `reliable` | `no` for an unreviewed plant flagged for leaf overlap, and for every plant in a photo marked `tray_total_only`. |
+| `tray_total_only` | `yes` when more than 85% of the plants in a photo are flagged. Use the tray total in `summary/tray_totals.csv`. |
 | `mask_source` | `auto` for automatic leaf assignments or `manual` for a saved correction. |
 
 </details>
@@ -245,6 +246,10 @@ can carry into a rerun when the photos and pot positions still match.
 
 - **Hidden leaves.** CanopySplit measures only what is visible from above.
   Review assignments when neighboring foliage touches or overlaps.
+- **Closed canopy.** When more than 85% of the plants in a photo are flagged,
+  single plants cannot be separated reliably, even if the colors look tidy.
+  These photos are marked **tray total only**, and their plants stay out of the
+  summary even after a manual correction. The 85% limit was set from one tray.
 - **Pot positions.** The grid fitter expects four rows by default. Check IDs
   when the framing changes or a row or column is missing.
 - **Colour reference.** Calibrated color indices require a usable white

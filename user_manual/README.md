@@ -220,6 +220,9 @@ leaves are assigned to the right plants.
 
 - **check** — at least one plant was flagged for overlapping leaves.
 - **corrected** — you have saved a correction for this photo.
+- **tray total only** — more than 85% of the plants are flagged. The leaves are
+  too crowded to tell plants apart, even if the colors look tidy. Use the total
+  leaf area in `summary/tray_totals.csv`. You do not need to correct these photos.
 
 **Reading the overlay.**
 
@@ -279,6 +282,7 @@ detected.
 
 > Click **Save photo** even when the automatic result was already right. This
 > marks the flagged plants as reviewed, so they count as `reliable` in the results.
+> Photos marked **tray total only** are the exception: their plants stay `reliable = no`.
 
 After saving, a **Next photo →** link takes you to the next flagged photo.
 *All photos checked* appears when none remain.
@@ -369,6 +373,7 @@ All files go in the results folder (default `results/<dataset-folder>/`).
 | `traits.csv` | One row per plant per photo, with every measurement |
 | `summary/summary.csv` | Selected statistics for each group and day |
 | `summary/summary_*.png` | One chart per measurement |
+| `summary/tray_totals.csv` | Total leaf area of all measured pots in each photo |
 | `qc_images/` | Review overlays, including NoIR previews when available |
 | `corrections/` | Your saved leaf-assignment edits |
 
@@ -376,7 +381,8 @@ Useful quality columns in `traits.csv`:
 
 | Column | Meaning |
 | --- | --- |
-| `reliable` | `no` means the plant was flagged for overlap and never reviewed. Filter or review these. |
+| `reliable` | `no` means the plant was flagged for overlap and never reviewed, or the photo is `tray_total_only`. Filter or review these. |
+| `tray_total_only` | `yes` means the photo is too crowded for single-plant values. Use `summary/tray_totals.csv`. |
 | `mask_source` | `auto` (automatic) or `manual` (your correction) |
 | `edge_cut` | `yes` means the pot is partly outside the photo |
 | `nir_valid_frac` | Share of the leaf usable for NIR after filtering |

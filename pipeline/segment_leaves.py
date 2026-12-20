@@ -18,9 +18,10 @@ Step 3: find each plant's leaves and assign them to the plant they grow from.
          (skeleton branch point) gets a head start.
   Output: one mask PNG per pot per photo, plus segmentation_metadata.csv.
 
-Limitation: when the canopy closes (Control tray from about day 6) leaves
-of many plants form one connected mat and cannot be separated reliably;
-use the overlap score (overlap_score.py) to flag those photos.
+Limitation: when the canopy closes, leaves of many plants form one connected
+mat and cannot be separated reliably, even where the split looks tidy.
+overlap_score.py flags those plants and marks photos where only the tray
+total should be used.
 
 Usage:
     python segment_leaves.py --centers-csv pots.csv --images photos/ --out-dir masks/
@@ -38,6 +39,9 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
 
 SQRT2 = 2.0**0.5
+# Change this number whenever the same photo would give different automatic
+# masks, so that --skip-existing does not reuse masks from an older rule.
+LEAF_SPLIT_VERSION = 2
 if __package__:
     from .image_io import read_image, write_image
 else:
@@ -78,6 +82,12 @@ def parse_args():
              "neighboring pots by default (box width can exceed the pot-to-pot "
              "pitch), so testing against the full box would flag most leaves "
              "as 'touching' even when only one plant is actually present.",
+    )
+    p.add_argument(
+        "--max-seed-share", type=float, default=0.04,
+        help="A pot always counts as part of a shared leaf shape when the shape "
+             "fills at least this fraction of a typical pot centre region, "
+             "however large the whole shape is.",
     )
     p.add_argument(
         "--no-damaged", action="store_true",
@@ -347,16 +357,28 @@ def split_touching_blob(comp_mask, seed_indices, centers, seed_boxes):
             if d2_branch.min() <= HUB_SEARCH_RADIUS_PX**2:
                 hub_bonus[vi] = HUB_BONUS_PX
 
-    rows = np.concatenate(rows)
-    cols = np.concatenate(cols)
-    weights = np.concatenate(weights)
-    n_total = n_real + n_virtual
-    graph = csr_matrix((weights, (rows, cols)), shape=(n_total, n_total))
-
-    virtual_ids = [n_real + vi for vi in range(n_virtual)]
-    dist = dijkstra(graph, directed=False, indices=virtual_ids)  # (n_virtual, n_total)
-    adjusted = dist - hub_bonus[:, None]
-    owner = np.argmin(adjusted[:, :n_real], axis=0)
+    # One search from a common start node that leads to every pot; a pot without
+    # the head start begins HUB_BONUS_PX later. Searching once per pot gives the
+    # same owners but is far slower and needs far more memory in a large mat.
+    virtual_ids = n_real + np.arange(n_virtual)
+    start = n_real + n_virtual
+    rows.append(np.full(n_virtual, start))
+    cols.append(virtual_ids)
+    weights.append(HUB_BONUS_PX - hub_bonus)
+    graph = csr_matrix(
+        (np.concatenate(weights), (np.concatenate(rows), np.concatenate(cols))), shape=(start + 1, start + 1)
+    )
+    _, parent = dijkstra(graph, directed=True, indices=start, return_predecessors=True)
+    # Follow each pixel's path back to the pot where it began
+    parent[start] = start
+    roots = virtual_ids[parent[virtual_ids] == start]
+    parent[roots] = roots
+    while True:
+        further = parent[parent]
+        if np.array_equal(further, parent):
+            break
+        parent = further
+    owner = parent[:n_real] - n_real
 
     pieces = {}
     for vi, i in enumerate(seed_indices):
@@ -414,6 +436,10 @@ def main():
             leaf_mask = leaf_mask_with_damage(image_rgb, centers, args)
         pot_index_labels = voronoi_pot_labels((h, w), centers)  # positional indices
 
+        # Upper limit for min_overlap_px below, scaled to the pot size in this photo
+        seed_areas = [(c["x2"] - c["x1"]) * (c["y2"] - c["y1"]) * args.seed_box_scale**2 for c in centers]
+        max_overlap_px = int(np.median(seed_areas) * args.max_seed_share)
+
         n_components, labels = cv2.connectedComponents(leaf_mask.astype(np.uint8), connectivity=8)
 
         masks_by_pot = defaultdict(lambda: np.zeros((h, w), dtype=bool))
@@ -441,7 +467,12 @@ def main():
             # the false-positive case held only 1.3%) filters that out while
             # still catching real touching-leaf splits, which reliably show
             # each side holding a double-digit percentage.
-            min_overlap_px = max(30, int(area * 0.05))
+            #
+            # The share alone fails when many plants join: in a mat of 20
+            # plants each one holds about 5%, so real plants were left out
+            # and their leaves went to neighbours. max_overlap_px stops the
+            # requirement from growing with the size of the mat.
+            min_overlap_px = max(30, min(int(area * 0.05), max_overlap_px))
 
             seed_indices = []
             seed_boxes = {}

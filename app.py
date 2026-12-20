@@ -89,12 +89,15 @@ class Store:
         for pots in self.pots.values():
             pots.sort(key=lambda row: (int(row["grid_row"]), int(row["grid_col"])))
         self.flag = defaultdict(set)
+        self.tray_only = set()  # canopy closed: only the tray total is usable
         overlap = self.results / "overlap.csv"
         if overlap.is_file():
             with overlap.open(newline="", encoding="utf-8") as f:
                 for row in csv.DictReader(f):
                     if (row.get("auto_reliable") or row["reliable"]) == "no":
                         self.flag[row["image"]].add(row["pot_id"])
+                    if row.get("tray_total_only") == "yes":
+                        self.tray_only.add(row["image"])
         self.cache = OrderedDict()
 
     def is_done(self, image):
@@ -118,7 +121,8 @@ class Store:
         for image in sorted(self.pots, key=self.photo_order):
             tray, day = self.photo_order(image)
             photos.append({"image": image, "day": day, "tray": tray, "flagged": len(self.flag[image]),
-                           "plants": len(self.pots[image]), "done": self.is_done(image)})
+                           "plants": len(self.pots[image]), "done": self.is_done(image),
+                           "tray_only": image in self.tray_only})
         return photos
 
     def overview(self):
@@ -139,7 +143,8 @@ class Store:
                 changed.add(image)
         return {"results": str(self.results), "photos": str(self.photos) if self.photos else None,
                 "photos_available": self.photos_available(), "n_photos": len(pl),
-                "to_check": sum(1 for p in pl if p["flagged"] and not p["done"]),
+                "to_check": sum(1 for p in pl if p["flagged"] and not p["done"] and not p["tray_only"]),
+                "tray_only": sum(1 for p in pl if p["tray_only"]),
                 "corrected": len(current_manual), "plant_rows": n_rows,
                 "skipped_photos": len(self.source_digests.keys() - self.pots.keys()),
                 "needs_recalc": len(changed),
@@ -171,7 +176,8 @@ class Store:
                              "nir_name": nir_name if (directory / nir_name).is_file() else None,
                              "nir_alignment": status, "nir_filtered": filtered,
                              "plants": len(self.pots[image]),
-                             "flagged": len(self.flag[image]), "done": self.is_done(image)})
+                             "flagged": len(self.flag[image]), "done": self.is_done(image),
+                             "tray_only": image in self.tray_only})
         return rows
 
     def summary_table(self):
@@ -266,6 +272,7 @@ class Store:
                 for i, p in enumerate(st["pots"])]
         return {"image": image, "w": st["w"], "h": st["h"], "display": DISPLAY, "pots": pots,
                 "unassigned": int(areas[UNASSIGNED]), "dirty": st["dirty"], "done": self.is_done(image),
+                "tray_only": image in self.tray_only,
                 "can_undo": len(st["undo"]) > 0}
 
     def overlay(self, image):

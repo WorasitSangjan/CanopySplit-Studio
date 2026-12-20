@@ -12,6 +12,11 @@ pot centre lies in such a shared shape (its leaves may have been given to a
 neighbour). On the Control tray this starts at about day 6; flagged plants
 should be checked with the manual correction tool.
 
+When more than 85% of the plants in a photo are flagged, the canopy has closed
+and single plants can no longer be told apart reliably. The
+photo gets tray_total_only = yes: use its total leaf area, not plant values.
+The limit applies to photos with at least 5 plants.
+
 Usage:
     python overlap_score.py --centers-csv pots.csv --masks-dir masks/ --out overlap.csv
 """
@@ -40,6 +45,10 @@ def parse_args():
     p.add_argument("--seed-scale", type=float, default=0.35, help="Centre region size as a fraction of the pot box")
     p.add_argument("--min-px", type=int, default=30, help="Leaf pixels needed in a centre region to count that pot")
     p.add_argument("--limit", type=float, default=0.10, help="overlap_frac above this -> reliable = no")
+    p.add_argument("--tray-limit", type=float, default=0.85,
+                   help="Share of flagged plants above this -> tray_total_only = yes")
+    p.add_argument("--tray-min-plants", type=int, default=5,
+                   help="Photos with fewer plants are never marked tray_total_only")
     return p.parse_args()
 
 
@@ -78,6 +87,7 @@ def main():
         shared[0] = False
         total_leaf = int(union.sum())
         img_shared = float(shared[lab].sum()) / total_leaf if total_leaf else 0.0
+        image_rows = []
         for r in pots:
             m = masks.get(r["pot_id"])
             npx = int(m.sum()) if m is not None else 0
@@ -85,13 +95,19 @@ def main():
             # a plant whose own centre sits in a shared mat is unreliable even if
             # it received few pixels (its leaves may have gone to a neighbour)
             in_mat = bool(shared[touched.get(r["pot_id"], np.array([], int))].any())
-            rows.append({"image": image, "pot_id": r["pot_id"], "overlap_frac": round(frac, 4),
-                         "in_shared_mat": "yes" if in_mat else "no",
-                         "image_overlap_frac": round(img_shared, 4),
-                         "reliable": "no" if (frac > a.limit or in_mat) else "yes"})
-        print(f"{image}: {100 * img_shared:.0f}% of leaf area shared between plants")
+            image_rows.append({"image": image, "pot_id": r["pot_id"], "overlap_frac": round(frac, 4),
+                               "in_shared_mat": "yes" if in_mat else "no",
+                               "image_overlap_frac": round(img_shared, 4),
+                               "reliable": "no" if (frac > a.limit or in_mat) else "yes"})
+        n_flagged = sum(r["reliable"] == "no" for r in image_rows)
+        closed = len(image_rows) >= a.tray_min_plants and n_flagged > a.tray_limit * len(image_rows)
+        for r in image_rows:
+            r["tray_total_only"] = "yes" if closed else "no"
+        rows += image_rows
+        print(f"{image}: {100 * img_shared:.0f}% of leaf area shared between plants, "
+              f"{n_flagged} of {len(image_rows)} plants flagged" + (" -> use the tray total only" if closed else ""))
     with open(a.out, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=["image", "pot_id", "overlap_frac", "in_shared_mat", "image_overlap_frac", "reliable"])
+        w = csv.DictWriter(f, fieldnames=["image", "pot_id", "overlap_frac", "in_shared_mat", "image_overlap_frac", "reliable", "tray_total_only"])
         w.writeheader()
         w.writerows(rows)
     print(f"\n{len(rows)} plant rows -> {a.out}")

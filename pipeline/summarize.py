@@ -3,7 +3,8 @@
 """
 Step 7: summary table and charts per group and day.
 
-Uses only plants with reliable = yes. Optional information from the
+Uses only plants with reliable = yes. tray_totals.csv uses every plant, because
+the total does not depend on how leaves were divided between plants. Optional information from the
 experiment team is joined in:
   --stages     CSV with columns  treatment, day, stage      (e.g. prechill / chilling / recovery)
   --genotypes  CSV with columns  treatment, pot_id, genotype
@@ -11,6 +12,7 @@ The joined per-plant table is written as traits_annotated.csv.
 
 Outputs (in --out-dir):
   traits_annotated.csv   per-plant table with stage / genotype columns
+  tray_totals.csv        per photo: total leaf area of all measured pots
   summary.csv            per group and day (and stage): valid count and selected statistics
   summary_<trait>.png    one line per group, with a band when two or more percentiles are selected
 
@@ -72,6 +74,28 @@ def num(x):
         return v if np.isfinite(v) else None
     except (TypeError, ValueError):
         return None
+
+
+def write_tray_totals(rows, path):
+    """Total leaf area per photo. Pots cut by the photo edge are included and
+    counted, since their leaves may already be joined to other plants."""
+    photos = defaultdict(list)
+    for row in rows:
+        photos[(row["treatment"], int(row["day"]), row["image"])].append(row)
+    areas = [key for key in ("leaf_area_px", "leaf_area_cm2", "leaf_area_in2") if any(key in row for row in rows)]
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["treatment", "day", "image", "n_pots", "n_edge_pots", "n_unreliable", "tray_total_only",
+                    *(f"total_{key}" for key in areas)])
+        for (treatment, day, image), plants in sorted(photos.items()):
+            totals = []
+            for key in areas:
+                values = [value for row in plants if (value := num(row.get(key))) is not None]
+                totals.append(round(sum(values), 2) if values else "")
+            w.writerow([treatment, day, image, len(plants),
+                        sum(row.get("edge_cut") == "yes" for row in plants),
+                        sum(row.get("reliable") == "no" for row in plants),
+                        "yes" if any(row.get("tray_total_only") == "yes" for row in plants) else "no", *totals])
 
 
 def write_summary_chart(rows, key, label, statistic, stat_label, percentiles, output):
@@ -158,6 +182,8 @@ def main():
         w = csv.DictWriter(f, fieldnames=fields, restval="")
         w.writeheader()
         w.writerows(rows)
+
+    write_tray_totals(rows, out / "tray_totals.csv")
 
     use = [r for r in rows if a.all_plants or r.get("reliable", "yes") != "no"]
     groups = defaultdict(list)

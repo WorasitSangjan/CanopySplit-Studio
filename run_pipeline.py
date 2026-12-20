@@ -45,6 +45,7 @@ from filelock import Timeout
 
 from pipeline.inputs import DEFAULT_WEIGHTS, PHOTO_NAME, file_digest, photo_files, photo_key, read_rows, saved_path
 from pipeline.outputs import publish_outputs, results_lock
+from pipeline.segment_leaves import LEAF_SPLIT_VERSION
 from pipeline.traits import AREA_UNITS, DEFAULT_STATISTICS, summary_choices, summary_overrides
 
 HERE = Path(__file__).resolve().parent
@@ -218,6 +219,7 @@ def run(a, out):
         corrected = protect_corrected_photos(out, saved, settings, old_pots, a.recalculate)
         settings["detector_weights"] = (saved.get("detector_weights") if a.recalculate
                                         else input_signature([a.weights or DEFAULT_WEIGHTS])[0])
+        settings["leaf_split_version"] = saved.get("leaf_split_version") if a.recalculate else LEAF_SPLIT_VERSION
         reuse = automatic_reuse(a, out, saved, settings, photos)
         generate(a, out, staged, reuse, old_pots, corrected)
         (staged / sfile.name).write_text(json.dumps(settings, indent=1), encoding="utf-8")
@@ -243,6 +245,7 @@ def automatic_reuse(a, out, saved, settings, photos):
         available and Path(settings["photos"]) == saved_path(saved, "photos", out)
         and saved.get("rgb_inputs") == settings["rgb_inputs"]
         and saved.get("detector_weights") == settings["detector_weights"]
+        and saved.get("leaf_split_version") == settings["leaf_split_version"]
     )
 
 
@@ -277,34 +280,41 @@ def generate(a, out, work, reuse, old_pots, corrected):
     step("4/7 traits", "extract_traits.py", t_args)
     step("5/7 overlap score", "overlap_score.py", ["--centers-csv", pots, "--masks-dir", final, "--out", ovl])
 
-    # merge: photos corrected by hand count as reviewed and reliable
+    # merge: photos corrected by hand count as reviewed and reliable, except where
+    # the canopy has closed (tray_total_only) and single plants cannot be told apart
     ov_rows = read_rows(ovl)
     corrected = {Path(r["image"]).stem for r in ov_rows if (corr / Path(r["image"]).stem / "done.json").is_file()}
     for r in ov_rows:
         r["auto_reliable"] = r.get("auto_reliable") or r["reliable"]
         manual = Path(r["image"]).stem in corrected
         r["reviewed"] = "yes" if manual else "no"
-        r["reliable"] = "yes" if manual else r["auto_reliable"]
+        if r["tray_total_only"] == "yes":
+            r["reliable"] = "no"
+        else:
+            r["reliable"] = "yes" if manual else r["auto_reliable"]
     with open(ovl, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["image", "pot_id", "overlap_frac", "in_shared_mat", "image_overlap_frac",
-                                          "auto_reliable", "reviewed", "reliable"], extrasaction="ignore")
+                                          "auto_reliable", "reviewed", "reliable", "tray_total_only"],
+                           extrasaction="ignore")
         w.writeheader()
         w.writerows(ov_rows)
     flags = {(r["image"], r["pot_id"]): r for r in ov_rows}
     rows = read_rows(traits)
     if not rows:
         raise SystemExit("No plant measurements were generated.")
-    extra = ("mask_source", "reliable")
+    extra = ("mask_source", "reliable", "tray_total_only")
     fields = [f for f in rows[0] if f not in extra] + list(extra)
     for r in rows:
         o = flags.get((r["image"], r["pot_id"]), {})
         r["reliable"] = o.get("reliable", "")
+        r["tray_total_only"] = o.get("tray_total_only", "")
         r["mask_source"] = "manual" if Path(r["image"]).stem in corrected else "auto"
     with open(traits, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
         w.writerows(rows)
-    n_bad = sum(r["reliable"] == "no" for r in rows)
+    n_bad = sum(r["reliable"] == "no" and r["tray_total_only"] != "yes" for r in rows)
+    closed = {r["image"] for r in rows if r["tray_total_only"] == "yes"}
 
     step("6/7 check images", "qc_images.py", ["--images", photos, "--grid", grid, "--masks-dir", final,
                                               "--overlap", ovl, "--out-dir", check_images])
@@ -320,6 +330,9 @@ def generate(a, out, work, reuse, old_pots, corrected):
 
     print(f"\nDone: {len(rows)} plant rows -> {out / traits.name}")
     print(f"  {len(corrected)} photos corrected by hand; {n_bad} plants still flagged for manual check (leaf overlap)")
+    if closed:
+        print(f"  {len(closed)} photos have too much overlap for single plants: "
+              f"use {out / 'summary' / 'tray_totals.csv'}")
     print(f"  check images: {out / 'qc_images'}   summary: {out / 'summary'}")
     if n_bad:
         print(f"  to correct: python app.py --results {out}   (tab 3 Correct)")

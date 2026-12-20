@@ -615,7 +615,7 @@ function renderNext() {
   if (!o.photos_available) { bar.className = "warn"; bar.innerHTML = `${runName}<span>The original photos are needed for corrections.</span><button class="link" onclick="showTab('results')">See results →</button>`; }
   else if (o.to_check) { bar.className = "warn"; bar.innerHTML = `${runName}<span>${o.to_check} ${o.to_check === 1 ? "photo needs" : "photos need"} a manual check (plants overlap).</span><button class="link" onclick="showTab('correct')">Correct them →</button>`; }
   else if (o.needs_recalc) { bar.className = "warn"; bar.innerHTML = `${runName}<span>Corrections saved.</span><button class="link" onclick="showTab('results')">Recalculate the results →</button>`; }
-  else { bar.innerHTML = `${runName}<span>Done. ${o.corrected ? o.corrected + " photos corrected by hand." : ""}</span><button class="link" onclick="showTab('results')">See results →</button>`; }
+  else { bar.innerHTML = `${runName}<span>Done. ${o.corrected ? o.corrected + " photos corrected by hand. " : ""}${o.tray_only ? o.tray_only + (o.tray_only === 1 ? " photo has" : " photos have") + " too much overlap: use the tray total." : ""}</span><button class="link" onclick="showTab('results')">See results →</button>`; }
 }
 async function openResults(path) {
   if (correctionBusy) return;
@@ -1028,7 +1028,7 @@ async function loadQC() {
   qc = review;
   qc.forEach((q, i) => {
     const d = document.createElement("button"); d.type = "button"; d.className = "it";
-    const chip = q.done ? `<span class="chip done">corrected</span>` : q.flagged ? `<span class="chip todo">check</span>` : "";
+    const chip = q.tray_only ? `<span class="chip todo">tray total only</span>` : q.done ? `<span class="chip done">corrected</span>` : q.flagged ? `<span class="chip todo">check</span>` : "";
     d.innerHTML = `<span>${escapeHtml(q.label)}</span>${chip}`;
     d.onclick = () => showQC(i); box.appendChild(d);
   });
@@ -1243,7 +1243,7 @@ function renderPhotos() {
     const d = document.createElement("button"); d.type = "button"; d.className = "it" + (p.image === cur ? " cur" : "");
     d.dataset.image = p.image;
     d.setAttribute("aria-current", String(p.image === cur));
-    const chip = p.done ? `<span class="chip done">corrected</span>`
+    const chip = p.tray_only ? `<span class="chip todo">tray total only</span>` : p.done ? `<span class="chip done">corrected</span>`
       : p.flagged ? `<span class="chip todo">${p.flagged} ${p.flagged === 1 ? "plant" : "plants"}</span>` : "";
     d.innerHTML = `<span>${escapeHtml(p.tray)} · day ${p.day}</span>${chip}`;
     d.onclick = () => openPhoto(p.image); box.appendChild(d);
@@ -1291,7 +1291,7 @@ function refresh() {
 function renderStatus() {
   if (!info) return;
   const st = info.dirty ? "not saved yet" : info.done ? "saved" : "automatic result";
-  $("cstatus").innerHTML = `<b>${escapeHtml(cur.replace(/\.(jpg|jpeg|png)$/i, "").replace(/_RGB_/i, " · "))}</b> · ${st} · selected: <b>${info.pots[sel] ? escapeHtml(info.pots[sel].pot_id) : "-"}</b>`;
+  $("cstatus").innerHTML = `<b>${escapeHtml(cur.replace(/\.(jpg|jpeg|png)$/i, "").replace(/_RGB_/i, " · "))}</b> · ${st} · selected: <b>${info.pots[sel] ? escapeHtml(info.pots[sel].pot_id) : "-"}</b>${info.tray_only ? " · too much overlap: only the tray total is used" : ""}`;
   correctionControls();
 }
 function renderPlants() {
@@ -1411,7 +1411,7 @@ async function save() {
   await loadPhotos();
   await refreshState();
   if (cur !== image) return;
-  const next = photos.find(p => p.flagged && !p.done);
+  const next = photos.find(p => p.flagged && !p.done && !p.tray_only);
   const status = $("cstatus");
   if (!next) {
     status.append(" · All photos checked");

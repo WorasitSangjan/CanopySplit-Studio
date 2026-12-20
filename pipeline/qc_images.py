@@ -93,13 +93,15 @@ def main():
     per = defaultdict(list)
     for r in read_rows(a.grid):
         per[r["image"]].append(r)
-    unreliable, reviewed = set(), set()
+    unreliable, reviewed, closed = set(), set(), set()
     if a.overlap and Path(a.overlap).exists():
         for r in read_rows(a.overlap):
             if r["reliable"] == "no":
                 unreliable.add((r["image"], r["pot_id"]))
             if r.get("reviewed") == "yes":
                 reviewed.add(r["image"])
+            if r.get("tray_total_only") == "yes":
+                closed.add(r["image"])
 
     for image, rows in per.items():
         img = read_image(str(Path(a.images) / image))
@@ -137,9 +139,14 @@ def main():
         n_bad = sum((image, r["pot_id"]) in unreliable for r in pots)
         n_part = sum(r["status"] == "partial" for r in rows)
         n_edge = sum(r["status"] == "edge" for r in rows)
-        state = "CORRECTED BY HAND" if image in reviewed else f"need manual check: {n_bad}"
+        if image in closed:
+            state, state_bg = "TOO MUCH OVERLAP: USE TRAY TOTAL ONLY", (0, 0, 200)
+        elif image in reviewed:
+            state, state_bg = "CORRECTED BY HAND", (0, 120, 0)
+        else:
+            state, state_bg = f"need manual check: {n_bad}", (0, 0, 0)
         label(vis, f"{Path(image).stem}   pots measured: {len(pots)} ({n_edge} at edge)   slivers left out: {n_part}   {state}",
-              10, int(30 * sc / 0.6), (255, 255, 255), (0, 120, 0) if image in reviewed else (0, 0, 0), sc)
+              10, int(30 * sc / 0.6), (255, 255, 255), state_bg, sc)
         path = out / f"{Path(image).stem}_check.jpg"
         write_check_image(path, vis)
     print(f"{len(per)} check images -> {out}")
